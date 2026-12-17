@@ -1,9 +1,10 @@
-// Pubky Ring sign-in, session persistence and sign-out.
+// Pubky Ring and Accounts sign-in, session persistence and sign-out.
 
 import { AuthFlowKind, Keypair, PublicKey } from '@synonymdev/pubky'
 import type { GrantAuthFlow, Session, Signer } from '@synonymdev/pubky'
-import { APP_ID, HTTP_RELAY, STORAGE_NAMESPACE } from '../config'
+import { ACCOUNTS_URL, APP_ID, HTTP_RELAY, STORAGE_NAMESPACE } from '../config'
 import { requestedCapabilities, type AccessRequest } from '../drive/access'
+import { statusCodeOf } from '../drive/errors'
 import { pubky } from './client'
 
 const SESSION_KEY = STORAGE_NAMESPACE
@@ -11,6 +12,71 @@ const SESSION_KEY = STORAGE_NAMESPACE
   : `${APP_ID}:session`
 const RING_AUTH_CANCELED_ERROR_NAME = 'RingAuthCanceled'
 const RING_AUTH_EXPIRED_ERROR_NAME = 'RingAuthExpired'
+
+export const ACCOUNTS_CALLBACK = '/auth/callback'
+
+/** Run before the hash router. Only a launcher link may start a request. */
+export async function openFromAccounts() {
+  const { origin, pathname, protocol, search, hash } = location
+  if (!ACCOUNTS_URL || protocol !== 'https:' || pathname !== ACCOUNTS_CALLBACK) {
+    throw new Error('Pubky Accounts sign-in is unavailable here.')
+  }
+  const parent = new URL(ACCOUNTS_URL)
+  if (parent.protocol !== 'https:' || parent.username || parent.password || parent.hash) {
+    throw new Error('Invalid Pubky Accounts endpoint.')
+  }
+  const callbackUrl = origin + ACCOUNTS_CALLBACK
+  // The SDK stores the grant. Keep only the state for this tab and deployment.
+  const key = `${SESSION_KEY}:accounts:${parent.href}`
+  const state = sessionStorage.getItem(key)
+  if (search === '?launch=1' && !hash) {
+    if (localStorage.getItem(SESSION_KEY)) return
+    const pending = await pubky.redirectAuthFlow(callbackUrl)
+    if (pending?.status === 'exchangePending') {
+      if (state && new URL(pending.authorizationUrl).searchParams.get('state') === state)
+        return callbackUrl
+      await pubky.cancelRedirectAuthFlow(callbackUrl)
+    }
+    if (state === 'login') parent.searchParams.set('prompt', 'login')
+    const { authorizationUrl } = await pubky.startRedirectAuthFlow(requestedCapabilities('drive'), {
+      clientId: APP_ID,
+      callbackUrl,
+      parentAppUrl: parent.href,
+    })
+    const nextState = new URL(authorizationUrl).searchParams.get('state')
+    if (!nextState) throw new Error('Missing sign-in state.')
+    sessionStorage.setItem(key, nextState)
+    return authorizationUrl
+  }
+
+  if (search || !state || state === 'login' || localStorage.getItem(SESSION_KEY)) {
+    throw new Error('No matching Pubky Accounts request.')
+  }
+  if (hash) {
+    if (new URLSearchParams(hash.slice(1)).get('state') !== state)
+      throw new Error('Invalid sign-in response.')
+  } else {
+    const pending = await pubky.redirectAuthFlow(callbackUrl)
+    if (
+      pending?.status !== 'exchangePending' ||
+      new URL(pending.authorizationUrl).searchParams.get('state') !== state
+    ) {
+      throw new Error('No pending Pubky Accounts sign-in.')
+    }
+  }
+  // Completion scrubs the fragment immediately and saves the child in the SDK store.
+  const { storedSession } = await pubky.completeRedirectAuthFlow().catch((error: unknown) => {
+    if (statusCodeOf(error) === 401) sessionStorage.setItem(key, 'login')
+    if (statusCodeOf(error) === 403)
+      throw new Error('Pubky Drive was blocked. Check access in Pubky Ring.')
+    throw new Error('Could not sign in. Open Drive from Pubky Accounts to try again.')
+  })
+  sessionStorage.removeItem(key)
+  if (storedSession.clientId !== APP_ID || localStorage.getItem(SESSION_KEY)) {
+    throw new Error('The session changed during sign-in.')
+  }
+  localStorage.setItem(SESSION_KEY, storedSession.id)
+}
 
 /** A pending Pubky Ring authorization. */
 export interface RingAuthFlow {

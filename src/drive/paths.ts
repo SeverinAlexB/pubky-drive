@@ -1,12 +1,4 @@
-// Homeserver paths as the app uses them.
-//
-// The app keeps **plain paths**: absolute, unencoded paths such as `/pub/x/a b.txt`, the form
-// that `session.storage` expects. Folder paths end with `/`. The Homeserver APIs use two other
-// forms (see docs/design.md, "Path encoding"):
-//
-// - wire paths, with each segment percent-encoded once, for public addresses and event filters;
-// - listed paths, with each segment percent-encoded twice, returned by `list()` and events.
-
+// SDK 0.18+ takes and returns plain paths, including literal percent signs.
 import type { Path } from '@synonymdev/pubky'
 
 /** A plain absolute Homeserver path. Folder paths end with `/`. */
@@ -59,35 +51,8 @@ export function rebasePath(path: StoragePath, from: StoragePath, to: StoragePath
   return `${to}${path.slice(from.length)}` as StoragePath
 }
 
-/** Percent-encodes a name with URL path-segment rules, as the Homeserver stores it. */
-export function encodePathSegment(name: string) {
-  let encoded = ''
-  for (const char of name) {
-    encoded += SEGMENT_KEPT_ASCII.test(char) ? char : percentEncodeUtf8(char)
-  }
-  return encoded
-}
-
-/** Converts a plain path to its wire form, for public addresses and event filters. */
-export function toWirePath(path: StoragePath) {
-  return path.split('/').map(encodePathSegment).join('/')
-}
-
-/** Converts a wire path, such as one from a viewer link, back to a plain path. */
-export function fromWirePath(wirePath: string): StoragePath {
-  return wirePath.split('/').map(decodeURIComponent).join('/') as StoragePath
-}
-
-/** Converts a path returned by events (each segment encoded twice) to a plain path. */
-export function fromListedPath(listedPath: string): StoragePath {
-  return listedPath
-    .split('/')
-    .map((segment) => decodeURIComponent(decodeURIComponent(segment)))
-    .join('/') as StoragePath
-}
-
 /**
- * Converts an entry URL returned by `list()` (`pubky://<public key>/<listed path>`) to a plain
+ * Converts an entry URL returned by `list()` (`pubky://<public key>/<plain path>`) to a plain
  * path. Throws when the URL belongs to another user, because a listing must never refer to
  * someone else's files.
  */
@@ -96,15 +61,5 @@ export function pathFromListedUrl(url: string, ownerZ32: string): StoragePath {
   if (!url.startsWith(prefix)) {
     throw new Error('The homeserver listed a file of another user.')
   }
-  return fromListedPath(url.slice(prefix.length - 1))
-}
-
-// ASCII characters that URL path-segment encoding leaves as they are: everything printable except
-// space, " # % / < > ? ` { } and DEL.
-const SEGMENT_KEPT_ASCII = /^[!$&'()*+,\-.0-9:;=@A-Z[\\\]^_a-z|~]$/
-
-function percentEncodeUtf8(char: string) {
-  return [...new TextEncoder().encode(char)]
-    .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, '0')}`)
-    .join('')
+  return url.slice(prefix.length - 1) as StoragePath
 }

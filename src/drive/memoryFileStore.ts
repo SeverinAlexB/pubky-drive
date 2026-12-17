@@ -1,9 +1,9 @@
 // An in-memory stand-in for a homeserver's session storage, for tests. It reproduces the
-// behaviour observed on a 0.16.1 testnet: implicit folders, double-encoded listed URLs, 404 for
+// SDK behaviour: implicit folders, plain paths in listed URLs, 404 for
 // missing folders, 409 for file/folder collisions and 400 for deleting a folder.
 
 import type { ResourceStats } from '@synonymdev/pubky'
-import { encodePathSegment, isFolderPath, type StoragePath } from './paths'
+import { isFolderPath, type StoragePath } from './paths'
 import type { FileStore } from './storage'
 
 interface StoredFile {
@@ -36,7 +36,7 @@ export class MemoryFileStore implements FileStore {
     if (below.length === 0) throw httpError(404, 'Directory Not Found')
 
     const entries = shallow ? directChildren(path, below) : below
-    const urls = entries.map((entry) => this.listedUrl(entry))
+    const urls = entries.map((entry) => `pubky://${this.ownerZ32}${entry}`)
     if (reverse) urls.reverse()
     const start = cursor ? urls.indexOf(cursor) + 1 : 0
     return urls.slice(start, start + limit)
@@ -90,14 +90,6 @@ export class MemoryFileStore implements FileStore {
   text(path: string) {
     const file = this.stored.get(path)
     return file && new TextDecoder().decode(file.bytes)
-  }
-
-  private listedUrl(path: string) {
-    const listed = path
-      .split('/')
-      .map((segment) => encodePathSegment(encodePathSegment(segment)))
-      .join('/')
-    return `pubky://${this.ownerZ32}${listed}`
   }
 }
 

@@ -18,7 +18,7 @@ import { FileIcon } from '../../ui/FileIcon'
 import { formatDate, formatSize } from '../browse/format'
 import { saveBlob } from '../download/download'
 import { Preview } from '../preview/Preview'
-import { parseViewerAddress, pubkyAddress } from './links'
+import { parseViewerAddress, pubkyAddress, viewerAddress } from './links'
 import './PublicViewer.css'
 
 type Loaded =
@@ -48,7 +48,7 @@ export function PublicViewer({ address }: { address: string }) {
   )
 
   const openPath = (path: StoragePath) =>
-    target && navigate({ view: 'viewer', address: pubkyAddress(target.ownerZ32, path) })
+    target && navigate({ view: 'viewer', address: viewerAddress(target.ownerZ32, path) })
 
   return (
     <div className="viewer">

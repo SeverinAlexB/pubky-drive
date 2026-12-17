@@ -6,7 +6,7 @@ star, bin, search, sharing) and builds each of them on what the Homeserver
 provides. This document explains those mappings. The numbered documents in
 [`spec/`](spec/README.md) describe the user interface.
 
-It targets `@synonymdev/pubky` 0.16.1 and Homeservers of the same release.
+It targets `@synonymdev/pubky` 0.20.0 and Homeservers of the same release.
 
 ## What the Homeserver provides
 
@@ -33,22 +33,12 @@ trailing whitespace, `.` or `..` segments.
 
 ### Path encoding
 
-The SDK APIs expect paths in different forms. Tests against a 0.16.1 testnet
-showed:
+Use plain paths for SDK storage, public addresses, list entries and event streams.
+Encode each segment once in browser links and decode it when parsing the link.
+A listed `a%20b.txt` is a literal filename, distinct from `a b.txt`.
 
-| API                                                             | Path form                                                      | Example for the name `a b.txt` |
-| --------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------ |
-| `session.storage` methods                                       | Plain names; the SDK encodes them                              | `/pub/x/a b.txt`               |
-| `publicStorage` addresses, event `path()` filters, viewer links | Each segment percent-encoded once, with URL path-segment rules | `/pub/x/a%20b.txt`             |
-| URLs returned by `list()` and event paths                       | Each segment percent-encoded twice                             | `/pub/x/a%2520b.txt`           |
-
-The app keeps plain paths internally. It decodes listed and event paths twice,
-and encodes a segment once when it builds a public address or an event filter.
-URL path-segment rules leave characters such as `:` and `,` unencoded;
-`encodeURIComponent` encodes them, and the Homeserver then reports 404.
-
-A backslash in a name turns into a `/` on the way to the Homeserver, so names
-with backslashes are rejected.
+Files written before SDK 0.18 may have percent escapes in their stored names.
+Drive shows those names as stored. The upgrade does not rename files.
 
 ## Areas: public and private
 
@@ -81,7 +71,7 @@ Drive, so the same file never appears in both sections with different names.
 
 ## Access levels
 
-Sign-in asks Pubky Ring only for the Drive folder. Wider access is requested
+Sign-in asks Pubky Ring or Pubky Accounts only for the Drive folder. Wider access is requested
 later, from the Homeserver section or the account menu, and replaces the
 session after Pubky Ring approves it:
 

@@ -3,7 +3,7 @@
 
 import type { Event as PubkyEvent, EventStreamBuilder, Session } from '@synonymdev/pubky'
 import { MAX_EVENT_BYTES } from '../config'
-import { fromListedPath, toWirePath, type StoragePath } from '../drive/paths'
+import type { StoragePath } from '../drive/paths'
 import { pubky } from './client'
 
 /** A write or delete under one of the user's paths. */
@@ -31,7 +31,7 @@ export function homeserverEventSource(
     let next = pubky
       .eventStreamForUser(session.info.publicKey, cursor)
       .maxEventBytes(MAX_EVENT_BYTES)
-    for (const folder of folders) next = next.path(toWirePath(folder))
+    for (const folder of folders) next = next.path(folder)
     // Private folders need the session; it doesn't hurt public ones.
     return folders.some((folder) => folder.startsWith('/priv/')) ? next.session(session) : next
   }
@@ -62,7 +62,7 @@ async function subscribe(builder: EventStreamBuilder) {
 function toStorageEvent(event: PubkyEvent): StorageEvent {
   return {
     type: event.eventType === 'DEL' ? 'DEL' : 'PUT',
-    path: fromListedPath(event.resource.path),
+    path: event.resource.path as StoragePath,
     cursor: event.cursor,
   }
 }

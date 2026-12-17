@@ -1,4 +1,4 @@
-[![Pubky](https://img.shields.io/badge/Pubky-0.16.1-blue)](https://www.npmjs.com/package/@synonymdev/pubky/v/0.16.1)
+[![Pubky](https://img.shields.io/badge/Pubky-0.20.0-blue)](https://www.npmjs.com/package/@synonymdev/pubky/v/0.20.0)
 
 # Pubky Drive
 
@@ -40,7 +40,7 @@ Pubky Ring:
 
 | Level            | Capabilities requested                       | What you can do                               |
 | ---------------- | -------------------------------------------- | --------------------------------------------- |
-| Drive folder     | `/pub/pubky-drive/:rw,/priv/pubky-drive/:rw` | Everything in Pubky Drive, Starred and Bin       |
+| Drive folder     | `/pub/pubky-drive/:rw,/priv/pubky-drive/:rw` | Everything in Pubky Drive, Starred and Bin    |
 | View all files   | The Drive folder, plus `/pub/:r,/priv/:r`    | Also browse, preview and download any file    |
 | Manage all files | `/pub/:rw,/priv/:rw`                         | Also create, rename, move and delete any file |
 
@@ -54,7 +54,7 @@ Requires Node.js 20.19+ or 22.12+.
 1. Start a local Pubky testnet. Its version should match the SDK:
 
    ```bash
-   cargo install pubky-testnet@0.16.1 --locked
+   cargo install pubky-testnet@0.20.0 --locked
    pubky-testnet
    ```
 
@@ -87,17 +87,32 @@ threshold, live in [`src/config.ts`](src/config.ts).
 ## Deploy
 
 `npm run build` writes a static site to `dist/`. The app uses hash routes (`#/drive/…`), so any
-static host works without rewrite rules. Production builds only offer Pubky Ring sign-in.
+static host works without rewrite rules. Pubky Ring sign-in works without further configuration.
+
+### Launch from Pubky Accounts
+
+For staging, run `npm run build -- --mode staging`. [The staging settings](.env.staging) select
+the staging relay and Accounts endpoint.
+Serve `index.html` at `/auth/callback` as well as `/` on the HTTPS deployment.
+
+Register `pubky-drive` in the [Accounts catalog](https://github.com/pubky/pubky-accounts/blob/main/src/apps/catalog.ts)
+with the exact callback `<origin>/auth/callback` and only `/pub/pubky-drive/:rw` and
+`/priv/pubky-drive/:rw`. Set the launch URL to `<origin>/auth/callback?launch=1`.
+The launcher keeps an existing session. Wider access still needs Pubky Ring.
+
+Leave `VITE_PUBKY_ACCOUNTS_AUTHORIZATION_URL` unset to disable this flow. For production, register the production
+callback in the production catalog first, then set `VITE_PUBKY_TESTNET=false` and
+`VITE_PUBKY_ACCOUNTS_AUTHORIZATION_URL` to the production HTTPS `/authorize` URL.
 
 ## Development
 
-| Command         | What it does                                                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`   | Starts the development server.                                                                                                 |
-| `npm test`      | Runs the unit tests (Vitest). They don't need a Homeserver.                                                                    |
+| Command         | What it does                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`   | Starts the development server.                                                                                          |
+| `npm test`      | Runs the unit tests (Vitest). They don't need a Homeserver.                                                             |
 | `npm run e2e`   | Runs the browser tests (Playwright, with your installed Chrome) against the local testnet. Start `pubky-testnet` first. |
-| `npm run check` | Checks formatting (Prettier) and lints the code and workflows.                                                                 |
-| `npm run build` | Type-checks and builds the app.                                                                                                |
+| `npm run check` | Checks formatting (Prettier) and lints the code and workflows.                                                          |
+| `npm run build` | Type-checks and builds the app.                                                                                         |
 
 To test against the production homeserver's rate limits, start the testnet with the same limits:
 

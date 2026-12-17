@@ -15,6 +15,12 @@ Shown when no session is saved:
   account in one step. Until the page reloads, that identity can also approve
   access requests ("Approve with development identity").
 
+## Launch from Pubky Accounts
+
+On a configured deployment, opening Drive from Pubky Accounts starts a Drive-folder
+request when signed out. The callback finishes sign-in before the hash router opens.
+A failed or cancelled sign-in offers a link back to Drive.
+
 ## After approval
 
 - The session is saved in the browser, so it survives reloads and is shared
